@@ -24,7 +24,6 @@ LOG_DIR = STATE_DIR / "logs"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 SERVICES = {
     "sonarr": {"name": "Sonarr", "port": 8989, "command": "sonarr -nobrowser"},
-    "radarr": {"name": "Radarr", "port": 7878, "command": "radarr -nobrowser"},
     "prowlarr": {"name": "Prowlarr", "port": 9696, "command": "prowlarr -nobrowser"},
     "qbittorrent": {"name": "qBittorrent", "port": 8080, "command": "qbittorrent-nox --webui-port=8080"},
     "jellyfin": {"name": "Jellyfin", "port": 8096, "command": "jellyfin"},
@@ -62,7 +61,6 @@ def load_config() -> dict:
     # documented Linux flag, including configs saved by older StackDeck versions.
     legacy_commands = {
         "sonarr": "sonarr --no-browser",
-        "radarr": "radarr --no-browser",
         "prowlarr": "prowlarr --no-browser",
     }
     migrated = False
