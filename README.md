@@ -57,7 +57,7 @@ http://127.0.0.1:8765
 Install the Termux launcher from **Termux** (not inside Debian). The launcher uses `tmux` inside Debian (plus `curl` in Termux):
 
 ```sh
-pkg install -y util-linux curl
+pkg install -y curl
 mkdir -p ~/bin
 curl -fsSL https://raw.githubusercontent.com/iNeonyne/StackDeck/main/termux/stackdeck -o ~/bin/stackdeck
 chmod +x ~/bin/stackdeck
@@ -79,7 +79,15 @@ stackdeck restart  # restart the dashboard and managed services
 stackdeck stop     # stop managed services, then the dashboard
 ```
 
-The launcher detaches the Debian/PRoot session from the terminal, so you can leave the Termux prompt or close that terminal session while StackDeck and its managed services keep running. StackDeck starts each service in its own process session. Android can still stop Termux under memory pressure or battery restrictions; exempt Termux from battery optimization for longer-running use.
+The launcher runs the dashboard and each managed app in its own named `tmux` session. Install `tmux` inside Debian before first use:
+
+```sh
+proot-distro login debian
+apt update && apt install -y tmux
+exit
+```
+
+Use `stackdeck sessions` to list sessions and `stackdeck attach sonarr` (or `prowlarr`, `qbittorrent`, `jellyfin`, or `dashboard`) to open an app's live terminal. Detach with `Ctrl+B`, then `D`; the app keeps running. The dashboard log viewer also displays captured terminal output. Android can still stop Termux in the background; exempt Termux from battery optimization for longer-running use.
 
 ## Configure services
 
