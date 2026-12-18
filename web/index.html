@@ -47,13 +47,13 @@ let services=[];
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2600)}
 async function request(url,body){const r=await fetch(url,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});const data=await r.json();if(!r.ok)throw Error(data.error||data.message||"Request failed");return data}
 function card(s){return `<article class="card" data-id="${s.id}">
-  <div class="cardhead"><div class="service"><div class="glyph">${icons[s.id]}</div>${esc(s.name)}</div><div class="status ${s.status}"><i class="dot"></i>${s.status}</div></div>
+  <div class="cardhead"><div class="service"><div class="glyph">${icons[s.id]}</div>${esc(s.name)}</div><div class="status ${s.status}" data-role="status"><i class="dot"></i><span data-role="status-text">${s.status}</span></div></div>
   <div class="stats">
-    <div class="stat"><b>${s.status==="running"?s.cpu+"%":"—"}</b><small>CPU</small></div>
-    <div class="stat"><b>${s.status==="running"?fmtBytes(s.memory):"—"}</b><small>RAM</small></div>
-    <div class="stat"><b>${s.status==="running"?s.processes:"—"}</b><small>Processes</small></div>
+    <div class="stat"><b data-role="cpu">${s.status==="running"?s.cpu+"%":"—"}</b><small>CPU</small></div>
+    <div class="stat"><b data-role="memory">${s.status==="running"?fmtBytes(s.memory):"—"}</b><small>RAM</small></div>
+    <div class="stat"><b data-role="processes">${s.status==="running"?s.processes:"—"}</b><small>Processes</small></div>
   </div>
-  <div class="port">Web UI: <a href="http://127.0.0.1:${encodeURIComponent(s.port)}" target="_blank" rel="noopener" style="color:var(--accent)">127.0.0.1:${esc(s.port)} ↗</a> · ${s.pid?"PID "+s.pid:(s.configured?"Ready to start":"Needs setup")}</div>
+  <div class="port" data-role="port">Web UI: <a href="http://127.0.0.1:${encodeURIComponent(s.port)}" target="_blank" rel="noopener" style="color:var(--accent)">127.0.0.1:${esc(s.port)} ↗</a> · ${s.pid?"PID "+s.pid:(s.configured?"Ready to start":"Needs setup")}</div>
   <div class="actions">
     <button class="btn primary" data-action="start" ${s.status==="running"?"disabled":""}>Start</button>
     <button class="btn" data-action="restart" ${s.status!=="running"?"disabled":""}>Restart</button>
@@ -66,7 +66,7 @@ function card(s){return `<article class="card" data-id="${s.id}">
   </details>
   <details><summary>View recent log</summary><button class="btn" data-action="log">Load log</button><pre class="log" hidden></pre></details>
 </article>`}
-async function refresh(){try{const data=await request("/api/status");services=data.services;$("services").innerHTML=services.map(card).join("");const active=services.filter(s=>s.status==="running");$("running").textContent=active.length+" / "+services.length;$("ram").textContent=fmtBytes(active.reduce((a,s)=>a+s.memory,0));$("cpu").textContent=active.reduce((a,s)=>a+s.cpu,0).toFixed(1)+"%"}catch(e){toast(e.message)}}
+async function refresh(){try{const data=await request("/api/status");services=data.services;const root=$("services");for(const s of services){let el=[...root.children].find(node=>node.dataset.id===s.id);if(!el){root.insertAdjacentHTML("beforeend",card(s));el=[...root.children].find(node=>node.dataset.id===s.id)}const running=s.status==="running";const status=el.querySelector('[data-role="status"]');status.className="status "+s.status;status.querySelector('[data-role="status-text"]').textContent=s.status;el.querySelector('[data-role="cpu"]').textContent=running?s.cpu+"%":"—";el.querySelector('[data-role="memory"]').textContent=running?fmtBytes(s.memory):"—";el.querySelector('[data-role="processes"]').textContent=running?s.processes:"—";el.querySelector('[data-role="port"]').innerHTML='Web UI: <a href="http://127.0.0.1:'+encodeURIComponent(s.port)+'" target="_blank" rel="noopener" style="color:var(--accent)">127.0.0.1:'+esc(s.port)+' ↗</a> · '+(s.pid?"PID "+s.pid:(s.configured?"Ready to start":"Needs setup"));el.querySelector('[data-action="start"]').disabled=running;el.querySelector('[data-action="restart"]').disabled=!running;el.querySelector('[data-action="stop"]').disabled=!running}const active=services.filter(s=>s.status==="running");$("running").textContent=active.length+" / "+services.length;$("ram").textContent=fmtBytes(active.reduce((a,s)=>a+s.memory,0));$("cpu").textContent=active.reduce((a,s)=>a+s.cpu,0).toFixed(1)+"%"}catch(e){toast(e.message)}}
 $("services").addEventListener("click",async e=>{const btn=e.target.closest("button[data-action]");if(!btn)return;const card=btn.closest(".card"),id=card.dataset.id,action=btn.dataset.action;btn.disabled=true;try{
   if(action==="save"){const command=card.querySelector('[data-field="command"]').value;const workdir=card.querySelector('[data-field="workdir"]').value;const data=await request("/api/config/"+id,{command,workdir});toast(data.message)}
   else if(action==="log"){const data=await request("/api/log/"+id);const pre=card.querySelector(".log");pre.textContent=data.log;pre.hidden=false}
