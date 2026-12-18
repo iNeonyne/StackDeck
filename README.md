@@ -61,9 +61,9 @@ Open a service card's **Configure** section and enter its launch command. Comman
 
 | Service | Example command | Default port |
 |---|---|---:|
-| Sonarr | `sonarr --no-browser` | 8989 |
-| Radarr | `radarr --no-browser` | 7878 |
-| Prowlarr | `prowlarr --no-browser` | 9696 |
+| Sonarr | `sonarr -nobrowser` | 8989 |
+| Radarr | `radarr -nobrowser` | 7878 |
+| Prowlarr | `prowlarr -nobrowser` | 9696 |
 | qBittorrent | `qbittorrent-nox --webui-port=8080` | 8080 |
 | Jellyfin | `jellyfin` | 8096 |
 
