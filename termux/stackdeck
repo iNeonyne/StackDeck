@@ -18,7 +18,11 @@ start_stackdeck() {
   fi
   rm -f "$PID_FILE"
   mkdir -p "$(dirname "$PID_FILE")"
-  nohup setsid proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
+  if command -v setsid >/dev/null 2>&1; then
+    nohup setsid proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
+  else
+    nohup proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
+  fi
   echo $! > "$PID_FILE"
   sleep 1
   if is_running; then
