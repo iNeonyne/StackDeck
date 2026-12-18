@@ -271,7 +271,8 @@ class Handler(BaseHTTPRequestHandler):
             return False
         origin = self.headers.get("Origin")
         if origin:
-            return origin in ("http://127.0.0.1:8765", "http://localhost:8765")
+            parsed = urlparse(origin)
+            return parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost") and parsed.hostname == host
         return True
 
     def do_GET(self) -> None:
