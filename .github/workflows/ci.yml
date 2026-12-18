@@ -1,0 +1,21 @@
+name: StackDeck checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Compile Python backend
+        run: python -m py_compile stackdeck.py
+      - name: Check shell launcher
+        run: bash -n start.sh
