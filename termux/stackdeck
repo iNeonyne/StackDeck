@@ -13,6 +13,10 @@ dashboard_running() {
   debian_tmux has-session -t stackdeck-dashboard >/dev/null 2>&1
 }
 
+dashboard_http_running() {
+  command -v curl >/dev/null 2>&1 && curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1
+}
+
 start_stackdeck() {
   if ! proot-distro login debian -- bash -lc 'command -v tmux >/dev/null'; then
     echo "Install tmux inside Debian first:"
@@ -21,9 +25,13 @@ start_stackdeck() {
     return 1
   fi
   if dashboard_running; then
-    echo "StackDeck is already running."
+    echo "StackDeck is already running in tmux."
     echo "$URL"
     return 0
+  fi
+  if dashboard_http_running; then
+    echo "StackDeck is running outside tmux. Run: stackdeck restart"
+    return 1
   fi
   proot-distro login debian -- tmux new-session -d -s stackdeck-dashboard -c "$APP_DIR" "exec python3 stackdeck.py"
   sleep 1
@@ -37,7 +45,7 @@ start_stackdeck() {
 }
 
 stop_stackdeck() {
-  if ! dashboard_running; then
+  if ! dashboard_running && ! dashboard_http_running; then
     echo "StackDeck dashboard is not running."
     return 0
   fi
@@ -47,7 +55,16 @@ stop_stackdeck() {
         -d '{"action":"stop"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
     done
   fi
-  debian_tmux kill-session -t stackdeck-dashboard >/dev/null 2>&1 || true
+  if dashboard_running; then
+    debian_tmux kill-session -t stackdeck-dashboard >/dev/null 2>&1 || true
+  else
+    curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' \
+      -d '{}' "$URL/api/shutdown" >/dev/null 2>&1 || true
+    for _ in {1..20}; do
+      dashboard_http_running || break
+      sleep 0.25
+    done
+  fi
   echo "StackDeck dashboard stopped; managed service sessions were sent stop requests."
 }
 
@@ -83,6 +100,9 @@ case "${1:-start}" in
       echo "StackDeck dashboard is running in tmux."
       echo "$URL"
       debian_tmux list-sessions 2>/dev/null || true
+    elif dashboard_http_running; then
+      echo "StackDeck is running outside tmux. Run: stackdeck restart"
+      echo "$URL"
     else
       echo "StackDeck dashboard is stopped."
     fi
