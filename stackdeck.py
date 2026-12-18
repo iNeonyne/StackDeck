@@ -216,7 +216,7 @@ def start_service(key: str) -> tuple[bool, str]:
     if not Path(workdir).is_dir():
         return False, f"Working directory does not exist: {workdir}"
     if not tmux_available():
-        return False, "tmux is missing. In Debian run: apt install -y tmux util-linux"
+        return False, "tmux is missing. In Debian run: apt install -y tmux"
     session = tmux_session(key)
     if tmux_has_session(key):
         return False, "A tmux session already exists; inspect it or stop it first"
