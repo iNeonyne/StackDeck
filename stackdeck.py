@@ -220,7 +220,7 @@ def start_service(key: str) -> tuple[bool, str]:
     session = tmux_session(key)
     if tmux_has_session(key):
         return False, "A tmux session already exists; inspect it or stop it first"
-    launch = "exec setsid " + shlex.join([resolved, *args[1:]])
+    launch = "exec " + shlex.join([resolved, *args[1:]])
     result = subprocess.run(
         ["tmux", "new-session", "-d", "-s", session, "-c", workdir, launch],
         capture_output=True, text=True,
@@ -258,11 +258,6 @@ def stop_service(key: str) -> tuple[bool, str]:
         pid_path(key).unlink(missing_ok=True)
         return False, "Service is not running"
     pid = read_pid(key)
-    if pid is not None:
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
     subprocess.run(["tmux", "kill-session", "-t", session],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     pid_path(key).unlink(missing_ok=True)
