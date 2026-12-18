@@ -67,10 +67,10 @@ start_stackdeck() {
 stop_stackdeck() {
   if dashboard_http_running; then
     for service in "${SERVICES[@]}"; do
-      curl -fsS --max-time 4 -X POST -H 'Content-Type: application/json' \
+      curl -fsS --max-time 4 -X POST -H 'Content-Type: application/json' \\
         -d '{"action":"stop"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
     done
-    curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' \
+    curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' \\
       -d '{}' "$URL/api/shutdown" >/dev/null 2>&1 || true
     for _ in {1..12}; do
       dashboard_http_running || break
@@ -78,10 +78,17 @@ stop_stackdeck() {
     done
   fi
 
+  # Fallback cleanup works even if the dashboard or its API has crashed.
+  for service in "${SERVICES[@]}"; do
+    if tmux_cmd has-session -t "stackdeck-$service" >/dev/null 2>&1; then
+      tmux_cmd kill-session -t "stackdeck-$service" >/dev/null 2>&1 || true
+    fi
+  done
+
   if dashboard_running; then
     tmux_cmd kill-session -t stackdeck-dashboard >/dev/null 2>&1 || true
   fi
-  echo "StackDeck dashboard stop requested."
+  echo "StackDeck dashboard and managed service sessions stopped."
 }
 
 restart_stackdeck() {
