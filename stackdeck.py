@@ -401,7 +401,7 @@ class Handler(BaseHTTPRequestHandler):
                 if tmux_has_session("dashboard"):
                     subprocess.Popen(
                         tmux_command("respawn-pane", "-k", "-t", "stackdeck-dashboard:0.0",
-                         f"python3 {shlex.quote(str(ROOT / 'stackdeck.py'))} --host {shlex.quote(str(host))} --port {port}"],
+                         f"python3 {shlex.quote(str(ROOT / 'stackdeck.py'))} --host {shlex.quote(str(host))} --port {port}"),
                         cwd=str(ROOT), stdin=subprocess.DEVNULL,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                         start_new_session=True, close_fds=True,
