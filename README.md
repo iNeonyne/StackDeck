@@ -54,9 +54,10 @@ http://127.0.0.1:8765
 
 ### Run everything in the background
 
-Install the Termux launcher from **Termux** (not inside Debian):
+Install the Termux launcher from **Termux** (not inside Debian). The launcher uses `setsid` and `curl`:
 
 ```sh
+pkg install -y util-linux curl
 mkdir -p ~/bin
 curl -fsSL https://raw.githubusercontent.com/iNeonyne/StackDeck/main/termux/stackdeck -o ~/bin/stackdeck
 chmod +x ~/bin/stackdeck
