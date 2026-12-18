@@ -56,12 +56,12 @@ Keep the Debian/Termux session running while using the dashboard. Press `Ctrl+C`
 
 ## Configure services
 
-Open a service card's **Configure** section and enter its launch command. Commands are split into arguments and launched directly (not through a shell). Examples below are common executable names; your installed package may use a different path or arguments.
+Open a service card's **Configure** section and enter its launch command. Commands are split into arguments and launched directly (not through a shell). The defaults below match the executable locations found in the Debian installation described in this project.
 
 | Service | Example command | Default port |
 |---|---|---:|
-| Sonarr | `sonarr -nobrowser` | 8989 |
-| Prowlarr | `prowlarr -nobrowser` | 9696 |
+| Sonarr | `/opt/Sonarr/Sonarr -nobrowser` | 8989 |
+| Prowlarr | `/opt/Prowlarr/Prowlarr -nobrowser` | 9696 |
 | qBittorrent | `qbittorrent-nox --webui-port=8080` | 8080 |
 | Jellyfin | `jellyfin` | 8096 |
 
