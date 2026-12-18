@@ -18,11 +18,11 @@ start_stackdeck() {
   fi
   rm -f "$PID_FILE"
   mkdir -p "$(dirname "$PID_FILE")"
-  if command -v setsid >/dev/null 2>&1; then
-    nohup setsid proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
-  else
-    nohup proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
+  if ! command -v setsid >/dev/null 2>&1; then
+    echo "Missing setsid. Install it in Termux with: pkg install util-linux"
+    return 1
   fi
+  nohup setsid proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
   echo $! > "$PID_FILE"
   sleep 1
   if is_running; then
@@ -52,7 +52,7 @@ stop_stackdeck() {
     done
   fi
 
-  kill -TERM "$(cat "$PID_FILE")" 2>/dev/null || true
+  kill -TERM -- "-$(cat "$PID_FILE")" 2>/dev/null || kill -TERM "$(cat "$PID_FILE")" 2>/dev/null || true
   for _ in {1..20}; do
     is_running || break
     sleep 0.25
