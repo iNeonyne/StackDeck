@@ -1,0 +1,79 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+
+APP_DIR="/root/StackDeck"
+PID_FILE="$HOME/.stackdeck.pid"
+LOG_FILE="$HOME/.stackdeck.log"
+URL="http://127.0.0.1:8765"
+
+is_running() {
+  [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+}
+
+start_stackdeck() {
+  if is_running; then
+    echo "StackDeck is already running (PID $(cat "$PID_FILE"))."
+    echo "$URL"
+    return 0
+  fi
+  rm -f "$PID_FILE"
+  mkdir -p "$(dirname "$PID_FILE")"
+  nohup setsid proot-distro login debian -- bash -lc "cd '$APP_DIR' && exec python3 stackdeck.py" >>"$LOG_FILE" 2>&1 </dev/null &
+  echo $! > "$PID_FILE"
+  sleep 1
+  if is_running; then
+    echo "StackDeck started in the background."
+    echo "$URL"
+  else
+    rm -f "$PID_FILE"
+    echo "StackDeck failed to start. Check: $LOG_FILE"
+    return 1
+  fi
+}
+
+stop_stackdeck() {
+  if ! is_running; then
+    rm -f "$PID_FILE"
+    echo "StackDeck is not running."
+    return 0
+  fi
+
+  # Stop each managed service cleanly through the dashboard before ending
+  # the long-lived proot session that hosts them.
+  if command -v curl >/dev/null 2>&1; then
+    for service in sonarr prowlarr qbittorrent jellyfin; do
+      curl -fsS --max-time 3 -X POST \
+        -H 'Content-Type: application/json' \
+        -d '{"action":"stop"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
+    done
+  fi
+
+  kill -TERM "$(cat "$PID_FILE")" 2>/dev/null || true
+  for _ in {1..20}; do
+    is_running || break
+    sleep 0.25
+  done
+  rm -f "$PID_FILE"
+  echo "StackDeck stopped. Managed services were sent stop requests."
+}
+
+case "${1:-start}" in
+  start) start_stackdeck ;;
+  stop) stop_stackdeck ;;
+  restart) stop_stackdeck; start_stackdeck ;;
+  status)
+    if is_running; then
+      echo "StackDeck process is running (PID $(cat "$PID_FILE"))."
+      echo "$URL"
+    elif command -v curl >/dev/null 2>&1 && curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1; then
+      echo "StackDeck responds at $URL (PID file is stale or missing)."
+    else
+      echo "StackDeck is stopped."
+    fi
+    ;;
+  logs) tail -n 80 "$LOG_FILE" 2>/dev/null || echo "No StackDeck log yet." ;;
+  *)
+    echo "Usage: stackdeck {start|stop|restart|status|logs}"
+    exit 2
+    ;;
+esac
