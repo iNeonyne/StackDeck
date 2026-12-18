@@ -10,7 +10,7 @@
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#202b48 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
     .wrap{max-width:980px;margin:auto;padding:28px 18px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:26px}
     .brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#a8baff,#667eea);display:grid;place-items:center;color:#101626;font-weight:900;font-size:21px}
-    h1{font-size:23px;margin:0;letter-spacing:-.6px}.sub{color:var(--muted);font-size:13px;margin-top:2px}.refresh{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:9px 13px;border-radius:11px}
+    h1{font-size:23px;margin:0;letter-spacing:-.6px}.sub{color:var(--muted);font-size:13px;margin-top:2px}.head-actions{display:flex;gap:8px;align-items:center}.refresh{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:9px 13px;border-radius:11px}
     .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.metric,.card{background:linear-gradient(155deg,#1d2432,#171c27);border:1px solid var(--line);border-radius:17px}
     .metric{padding:14px 16px}.metric strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}.metric span{color:var(--muted);font-size:12px}
     .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.card{padding:17px;min-width:0}.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px}.service{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}.glyph{width:35px;height:35px;border-radius:11px;background:var(--panel2);display:grid;place-items:center;color:var(--accent);font-weight:800}
@@ -27,7 +27,7 @@
   <main class="wrap">
     <header class="top">
       <div class="brand"><div class="mark">S</div><div><h1>StackDeck</h1><div class="sub">Your media stack, in one place</div></div></div>
-      <button class="refresh" id="refresh">Refresh ↻</button>
+      <div class="head-actions"><button class="refresh" id="pull">Pull updates ↓</button><button class="refresh" id="refresh">Refresh ↻</button></div>
     </header>
     <section class="summary">
       <div class="metric"><strong id="running">—</strong><span>Services running</span></div>
@@ -72,6 +72,7 @@ $("services").addEventListener("click",async e=>{const btn=e.target.closest("but
   else if(action==="log"){const data=await request("/api/log/"+id);const pre=card.querySelector(".log");pre.textContent=data.log;pre.hidden=false}
   else{const data=await request("/api/action/"+id,{action});toast(data.message);await refresh()}
 }catch(err){toast(err.message)}finally{btn.disabled=false}});
+$("pull").addEventListener("click",async()=>{const btn=$("pull");btn.disabled=true;btn.textContent="Pulling…";try{const data=await request("/api/update",{});toast(data.message);await refresh()}catch(e){toast(e.message)}finally{btn.disabled=false;btn.textContent="Pull updates ↓"}});
 $("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,5000);
 </script>
 </body>
