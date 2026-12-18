@@ -54,7 +54,7 @@ http://127.0.0.1:8765
 
 ### Run everything in the background
 
-Install the Termux launcher from **Termux** (not inside Debian). The launcher uses `setsid` and `curl`:
+Install the Termux launcher from **Termux** (not inside Debian). The launcher uses `tmux` inside Debian (plus `curl` in Termux):
 
 ```sh
 pkg install -y util-linux curl
@@ -74,7 +74,7 @@ Use these commands from any Termux prompt:
 ```sh
 stackdeck          # start dashboard in background
 stackdeck status   # check whether it is running
-stackdeck logs     # view dashboard startup log
+stackdeck logs     # view dashboard terminal output\nstackdeck sessions # list tmux sessions\nstackdeck attach sonarr # attach to Sonarr's live terminal
 stackdeck restart  # restart the dashboard and managed services
 stackdeck stop     # stop managed services, then the dashboard
 ```
@@ -111,7 +111,7 @@ Set a working directory only if your service needs one. StackDeck does not insta
 
 - CPU and RAM figures are best-effort readings from Linux `/proc`; proot and Android process accounting can affect accuracy.
 - CPU is sampled and may show 0% briefly after startup.
-- StackDeck controls process groups it launched. It is not a replacement for systemd, Docker Compose, or a full service supervisor.
+- StackDeck controls named tmux sessions and the process groups launched inside them. It is not a replacement for systemd, Docker Compose, or a full service supervisor.
 - Android may suspend or kill Termux in the background. Exempt Termux from battery optimization if you need long-running services.
 
 ## License
