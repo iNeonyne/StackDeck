@@ -1,205 +1,144 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -u
 
-APP_DIR="/root/StackDeck"
 URL="http://127.0.0.1:8765"
+APP_DIR="/root/StackDeck"
+TMUX_SOCKET="$HOME/.stackdeck-tmux.sock"
 SERVICES=(sonarr prowlarr qbittorrent jellyfin)
 
-debian_tmux() {
-  proot-distro login debian -- tmux "$@"
+tmux_cmd() {
+  tmux -S "$TMUX_SOCKET" "$@"
 }
 
 dashboard_running() {
-  debian_tmux has-session -t stackdeck-dashboard >/dev/null 2>&1
+  tmux_cmd has-session -t stackdeck-dashboard >/dev/null 2>&1
 }
 
 dashboard_http_running() {
-  command -v curl >/dev/null 2>&1 && curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1
+  curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1
 }
 
 start_stackdeck() {
-  if ! proot-distro login debian -- bash -lc 'command -v tmux >/dev/null'; then
-    echo "Install tmux inside Debian first:"
-    echo "  proot-distro login debian"
-    echo "  apt update && apt install -y tmux"
+  if ! command -v tmux >/dev/null 2>&1; then
+    echo "Install tmux in Termux: pkg install tmux"
     return 1
   fi
-  if dashboard_running; then
-    echo "StackDeck is already running in tmux."
-    echo "$URL"
-    return 0
+  if ! command -v proot-distro >/dev/null 2>&1; then
+    echo "proot-distro is not available in Termux."
+    return 1
   fi
   if dashboard_http_running; then
-    echo "StackDeck is running outside tmux. Run: stackdeck restart"
+    if dashboard_running; then
+      echo "StackDeck is already running."
+      echo "$URL"
+      return 0
+    fi
+    echo "An older StackDeck process is already serving $URL."
+    echo "Run: stackdeck restart"
     return 1
   fi
-  proot-distro login debian -- tmux new-session -d -s stackdeck-dashboard -c "$APP_DIR" "exec python3 stackdeck.py"
-  sleep 1
   if dashboard_running; then
-    echo "StackDeck started in tmux session: stackdeck-dashboard"
-    echo "$URL"
-  else
-    echo "StackDeck failed to start. Check with: stackdeck logs"
+    echo "Dashboard tmux session exists but HTTP is not responding."
+    echo "Inspect it with: stackdeck logs"
     return 1
   fi
+
+  local launch
+  launch="exec proot-distro login debian -- bash -lc 'cd $APP_DIR && exec python3 stackdeck.py'"
+  if ! tmux_cmd new-session -d -s stackdeck-dashboard -c "$HOME" "$launch"; then
+    echo "Could not create the dashboard tmux session."
+    return 1
+  fi
+
+  for _ in {1..20}; do
+    if dashboard_http_running; then
+      echo "StackDeck started in Termux tmux."
+      echo "$URL"
+      return 0
+    fi
+    sleep 0.5
+  done
+
+  echo "Dashboard did not respond. Recent output:"
+  tmux_cmd capture-pane -p -t stackdeck-dashboard -S -60 2>/dev/null || true
+  return 1
 }
 
 stop_stackdeck() {
-  if ! dashboard_running && ! dashboard_http_running; then
-    echo "StackDeck dashboard is not running."
-    return 0
-  fi
-  if command -v curl >/dev/null 2>&1; then
+  if dashboard_http_running; then
     for service in "${SERVICES[@]}"; do
       curl -fsS --max-time 4 -X POST -H 'Content-Type: application/json' \
         -d '{"action":"stop"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
     done
-  fi
-  if dashboard_running; then
-    debian_tmux kill-session -t stackdeck-dashboard >/dev/null 2>&1 || true
-  else
     curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' \
       -d '{}' "$URL/api/shutdown" >/dev/null 2>&1 || true
     for _ in {1..12}; do
       dashboard_http_running || break
       sleep 0.25
     done
+  fi
+
+  if dashboard_running; then
+    tmux_cmd kill-session -t stackdeck-dashboard >/dev/null 2>&1 || true
+  fi
+  echo "StackDeck dashboard stop requested."
+}
+
+restart_stackdeck() {
+  local snapshot="" service
+  local was_running=()
+  snapshot="$(curl -fsS --max-time 3 "$URL/api/status" 2>/dev/null || true)"
+  for service in "${SERVICES[@]}"; do
+    if printf '%s' "$snapshot" | grep -q "\"id\"[[:space:]]*:[[:space:]]*\"$service\"[^}]*\"status\"[[:space:]]*:[[:space:]]*\"running\""; then
+      was_running+=("$service")
+    fi
+  done
+
+  stop_stackdeck
+  start_stackdeck || return 1
+
+  for service in "${was_running[@]}"; do
+    curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' \
+      -d '{"action":"start"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
+  done
+  echo "Dashboard restarted."
+}
+
+case "${1:-start}" in
+  start) start_stackdeck ;;
+  stop) stop_stackdeck ;;
+  restart) restart_stackdeck ;;
+  status)
     if dashboard_http_running; then
-      # Older dashboard builds do not have /api/shutdown; stop only the
-      # standalone StackDeck Python process so the tmux replacement can bind.
-      proot-distro login debian -- bash -lc "pkill -TERM -f '^python3 stackdeck.py\  echo "StackDeck dashboard stopped; managed service sessions were sent stop requests."
-}
-
-restart_stackdeck() {
-  local snapshot="" was_running=()
-  if command -v curl >/dev/null 2>&1; then
-    snapshot="$(curl -fsS --max-time 3 "$URL/api/status" 2>/dev/null || true)"
-    for service in "${SERVICES[@]}"; do
-      if printf '%s' "$snapshot" | grep -q "\"id\"[[:space:]]*:[[:space:]]*\"$service\"[^}]*\"status\"[[:space:]]*:[[:space:]]*\"running\""; then
-        was_running+=("$service")
-      fi
-    done
-  fi
-  stop_stackdeck
-  start_stackdeck || return 1
-  for _ in {1..20}; do
-    curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1 && break
-    sleep 0.5
-  done
-  for service in "${was_running[@]}"; do
-    curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' \
-      -d '{"action":"start"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
-  done
-  echo "Dashboard restarted. Previously running services were restarted."
-}
-
-case "${1:-start}" in
-  start) start_stackdeck ;;
-  stop) stop_stackdeck ;;
-  restart) restart_stackdeck ;;
-  status)
-    if dashboard_running; then
-      echo "StackDeck dashboard is running in tmux."
+      echo "StackDeck dashboard is running."
       echo "$URL"
-      debian_tmux list-sessions 2>/dev/null || true
-    elif dashboard_http_running; then
-      echo "StackDeck is running outside tmux. Run: stackdeck restart"
-      echo "$URL"
+    elif dashboard_running; then
+      echo "Dashboard tmux session exists but the HTTP server is stopped."
     else
       echo "StackDeck dashboard is stopped."
     fi
     ;;
   logs)
     if dashboard_running; then
-      debian_tmux capture-pane -p -t stackdeck-dashboard -S -200
+      tmux_cmd capture-pane -p -t stackdeck-dashboard -S -200
     else
       echo "Dashboard session is not running."
     fi
     ;;
   sessions)
-    debian_tmux list-sessions 2>/dev/null || echo "No tmux sessions found."
+    tmux_cmd list-sessions 2>/dev/null || echo "No tmux sessions found."
     ;;
   attach)
     target="${2:-dashboard}"
     case "$target" in
-      dashboard) session="stackdeck-dashboard" ;;
-      sonarr|prowlarr|qbittorrent|jellyfin) session="stackdeck-$target" ;;
-      *) echo "Unknown app: $target"; exit 2 ;;
+      dashboard|sonarr|prowlarr|qbittorrent|jellyfin)
+        exec tmux -S "$TMUX_SOCKET" attach-session -t "stackdeck-$target"
+        ;;
+      *)
+        echo "Unknown app: $target"
+        exit 2
+        ;;
     esac
-    exec proot-distro login debian -- tmux attach-session -t "$session"
-    ;;
-  *)
-    echo "Usage: stackdeck {start|stop|restart|status|logs|sessions|attach [dashboard|sonarr|prowlarr|qbittorrent|jellyfin]}"
-    exit 2
-    ;;
-esac
- || true"
-      for _ in {1..12}; do
-        dashboard_http_running || break
-        sleep 0.25
-      done
-    fi
-  fi
-  echo "StackDeck dashboard stopped; managed service sessions were sent stop requests."
-}
-
-restart_stackdeck() {
-  local snapshot="" was_running=()
-  if command -v curl >/dev/null 2>&1; then
-    snapshot="$(curl -fsS --max-time 3 "$URL/api/status" 2>/dev/null || true)"
-    for service in "${SERVICES[@]}"; do
-      if printf '%s' "$snapshot" | grep -q "\"id\"[[:space:]]*:[[:space:]]*\"$service\"[^}]*\"status\"[[:space:]]*:[[:space:]]*\"running\""; then
-        was_running+=("$service")
-      fi
-    done
-  fi
-  stop_stackdeck
-  start_stackdeck || return 1
-  for _ in {1..20}; do
-    curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1 && break
-    sleep 0.5
-  done
-  for service in "${was_running[@]}"; do
-    curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' \
-      -d '{"action":"start"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
-  done
-  echo "Dashboard restarted. Previously running services were restarted."
-}
-
-case "${1:-start}" in
-  start) start_stackdeck ;;
-  stop) stop_stackdeck ;;
-  restart) restart_stackdeck ;;
-  status)
-    if dashboard_running; then
-      echo "StackDeck dashboard is running in tmux."
-      echo "$URL"
-      debian_tmux list-sessions 2>/dev/null || true
-    elif dashboard_http_running; then
-      echo "StackDeck is running outside tmux. Run: stackdeck restart"
-      echo "$URL"
-    else
-      echo "StackDeck dashboard is stopped."
-    fi
-    ;;
-  logs)
-    if dashboard_running; then
-      debian_tmux capture-pane -p -t stackdeck-dashboard -S -200
-    else
-      echo "Dashboard session is not running."
-    fi
-    ;;
-  sessions)
-    debian_tmux list-sessions 2>/dev/null || echo "No tmux sessions found."
-    ;;
-  attach)
-    target="${2:-dashboard}"
-    case "$target" in
-      dashboard) session="stackdeck-dashboard" ;;
-      sonarr|prowlarr|qbittorrent|jellyfin) session="stackdeck-$target" ;;
-      *) echo "Unknown app: $target"; exit 2 ;;
-    esac
-    exec proot-distro login debian -- tmux attach-session -t "$session"
     ;;
   *)
     echo "Usage: stackdeck {start|stop|restart|status|logs|sessions|attach [dashboard|sonarr|prowlarr|qbittorrent|jellyfin]}"
