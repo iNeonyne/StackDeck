@@ -46,6 +46,36 @@ def tmux_command(*args: str) -> list[str]:
     return [binary or "tmux", *args]
 
 
+def parse_content_length(value: str | None) -> int:
+    """Validate a bounded HTTP request body length."""
+    if value is None:
+        return 0
+    try:
+        length = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid Content-Length") from exc
+    if length < 0:
+        raise ValueError("Invalid Content-Length")
+    if length > 16384:
+        raise ValueError("Request too large")
+    return length
+
+
+def local_origin_allowed(origin: str, host: str, port: int) -> bool:
+    """Only accept browser origins served by this exact loopback endpoint."""
+    try:
+        parsed = urlparse(origin)
+        return (
+            parsed.scheme == "http"
+            and parsed.hostname == host
+            and parsed.port == port
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
+
+
 def ensure_dirs() -> None:
     for folder in (CONFIG_DIR, PID_DIR, LOG_DIR):
         folder.mkdir(parents=True, exist_ok=True)
@@ -321,23 +351,32 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def body_json(self) -> dict:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length > 16384:
-            raise ValueError("Request too large")
+        length = parse_content_length(self.headers.get("Content-Length"))
         raw = self.rfile.read(length)
-        value = json.loads(raw or b"{}")
+        try:
+            value = json.loads(raw or b"{}")
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Invalid JSON body") from exc
         if not isinstance(value, dict):
             raise ValueError("Expected a JSON object")
         return value
 
     def valid_local_request(self) -> bool:
-        host = self.headers.get("Host", "").split(":")[0].strip("[]").lower()
-        if host not in ("127.0.0.1", "localhost"):
+        try:
+            host_header = self.headers.get("Host", "")
+            parsed_host = urlparse("//" + host_header)
+            host = (parsed_host.hostname or "").lower()
+            host_port = parsed_host.port
+        except ValueError:
+            return False
+        server_host, server_port = self.server.server_address[:2]
+        if host not in ("127.0.0.1", "localhost") or host_port != server_port:
+            return False
+        if server_host not in ("127.0.0.1", "localhost", "::1"):
             return False
         origin = self.headers.get("Origin")
         if origin:
-            parsed = urlparse(origin)
-            return parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost") and parsed.hostname == host
+            return local_origin_allowed(origin, host, server_port)
         return True
 
     def do_GET(self) -> None:
@@ -367,7 +406,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             payload = self.body_json()
-        except (ValueError, json.JSONDecodeError) as exc:
+        except ValueError as exc:
             self.send_json({"error": str(exc)}, 400)
             return
         parts = path.strip("/").split("/")
