@@ -71,6 +71,10 @@ def local_origin_allowed(origin: str, host: str, port: int) -> bool:
             and parsed.port == port
             and parsed.username is None
             and parsed.password is None
+            and parsed.path == ""
+            and parsed.params == ""
+            and parsed.query == ""
+            and parsed.fragment == ""
         )
     except ValueError:
         return False
@@ -367,6 +371,8 @@ class Handler(BaseHTTPRequestHandler):
             parsed_host = urlparse("//" + host_header)
             host = (parsed_host.hostname or "").lower()
             host_port = parsed_host.port
+            if parsed_host.username is not None or parsed_host.password is not None or parsed_host.path:
+                return False
         except ValueError:
             return False
         server_host, server_port = self.server.server_address[:2]
