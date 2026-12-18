@@ -27,7 +27,7 @@
   <main class="wrap">
     <header class="top">
       <div class="brand"><div class="mark">S</div><div><h1>StackDeck</h1><div class="sub">Your media stack, in one place</div></div></div>
-      <div class="head-actions"><button class="refresh" id="pull">Pull updates ↓</button><button class="refresh" id="refresh">Refresh ↻</button></div>
+      <div class="head-actions"><button class="refresh" id="pull">Pull &amp; Restart ↓</button><button class="refresh" id="refresh">Refresh ↻</button></div>
     </header>
     <section class="summary">
       <div class="metric"><strong id="running">—</strong><span>Services running</span></div>
@@ -72,7 +72,7 @@ $("services").addEventListener("click",async e=>{const btn=e.target.closest("but
   else if(action==="log"){const data=await request("/api/log/"+id);const pre=card.querySelector(".log");pre.textContent=data.log;pre.hidden=false}
   else{const data=await request("/api/action/"+id,{action});toast(data.message);await refresh()}
 }catch(err){toast(err.message)}finally{btn.disabled=false}});
-$("pull").addEventListener("click",async()=>{const btn=$("pull");btn.disabled=true;btn.textContent="Pulling…";try{const data=await request("/api/update",{});toast(data.message);await refresh()}catch(e){toast(e.message)}finally{btn.disabled=false;btn.textContent="Pull updates ↓"}});
+$("pull").addEventListener("click",async()=>{const btn=$("pull");btn.disabled=true;btn.textContent="Updating…";try{const data=await request("/api/update",{});toast(data.message);setTimeout(()=>location.reload(),1800)}catch(e){toast(e.message);btn.disabled=false;btn.textContent="Pull & Restart ↓"}});
 $("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,5000);
 </script>
 </body>
