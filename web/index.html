@@ -53,7 +53,7 @@ function card(s){return `<article class="card" data-id="${s.id}">
     <div class="stat"><b>${s.status==="running"?fmtBytes(s.memory):"—"}</b><small>RAM</small></div>
     <div class="stat"><b>${s.status==="running"?s.processes:"—"}</b><small>Processes</small></div>
   </div>
-  <div class="port">Web UI port: ${esc(s.port)} · ${s.pid?"PID "+s.pid:(s.configured?"Ready to start":"Needs setup")}</div>
+  <div class="port">Web UI: <a href="http://127.0.0.1:${encodeURIComponent(s.port)}" target="_blank" rel="noopener" style="color:var(--accent)">127.0.0.1:${esc(s.port)} ↗</a> · ${s.pid?"PID "+s.pid:(s.configured?"Ready to start":"Needs setup")}</div>
   <div class="actions">
     <button class="btn primary" data-action="start" ${s.status==="running"?"disabled":""}>Start</button>
     <button class="btn" data-action="restart" ${s.status!=="running"?"disabled":""}>Restart</button>
