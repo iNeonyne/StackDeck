@@ -33,6 +33,18 @@ CLK_TCK = os.sysconf(os.sysconf_names["SC_CLK_TCK"])
 PAGE_SIZE = os.sysconf("SC_PAGE_SIZE")
 _previous_cpu: dict[str, tuple[int, float]] = {}
 
+# Use the persistent tmux server owned by Termux, not a short-lived proot server.
+TERMUX_TMUX = Path("/data/data/com.termux/files/usr/bin/tmux")
+TERMUX_HOME = Path("/data/data/com.termux/files/home")
+TMUX_SOCKET = str(TERMUX_HOME / ".stackdeck-tmux.sock")
+
+
+def tmux_command(*args: str) -> list[str]:
+    if TERMUX_TMUX.is_file() and os.access(TERMUX_TMUX, os.X_OK):
+        return [str(TERMUX_TMUX), "-S", TMUX_SOCKET, *args]
+    binary = shutil.which("tmux")
+    return [binary or "tmux", *args]
+
 
 def ensure_dirs() -> None:
     for folder in (CONFIG_DIR, PID_DIR, LOG_DIR):
@@ -91,14 +103,14 @@ def tmux_session(key: str) -> str:
 
 
 def tmux_available() -> bool:
-    return shutil.which("tmux") is not None
+    return (TERMUX_TMUX.is_file() and os.access(TERMUX_TMUX, os.X_OK)) or shutil.which("tmux") is not None
 
 
 def tmux_has_session(key: str) -> bool:
     if not tmux_available():
         return False
     result = subprocess.run(
-        ["tmux", "has-session", "-t", tmux_session(key)],
+        tmux_command("has-session", "-t", tmux_session(key)),
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     return result.returncode == 0
@@ -111,7 +123,7 @@ def read_pid(key: str) -> int | None:
         if not tmux_has_session(key):
             return None
         dead = subprocess.run(
-            ["tmux", "display-message", "-p", "-t", tmux_session(key), "#{pane_dead}"],
+            tmux_command("display-message", "-p", "-t", tmux_session(key), "#{pane_dead}"),
             capture_output=True, text=True,
         )
         if dead.returncode or dead.stdout.strip() == "1":
@@ -220,29 +232,30 @@ def start_service(key: str) -> tuple[bool, str]:
     session = tmux_session(key)
     if tmux_has_session(key):
         return False, "A tmux session already exists; inspect it or stop it first"
-    launch = "exec " + shlex.join([resolved, *args[1:]])
+    debian_command = "cd " + shlex.quote(workdir) + " && exec " + shlex.join([resolved, *args[1:]])
+    launch = "exec proot-distro login debian -- bash -lc " + shlex.quote(debian_command)
     result = subprocess.run(
-        ["tmux", "new-session", "-d", "-s", session, "-c", workdir, launch],
+        tmux_command("new-session", "-d", "-s", session, "-c", str(TERMUX_HOME), launch),
         capture_output=True, text=True,
     )
     if result.returncode:
         return False, result.stderr.strip() or "Could not create tmux session"
     subprocess.run(
-        ["tmux", "set-option", "-t", session, "remain-on-exit", "on"],
+        tmux_command("set-option", "-t", session, "remain-on-exit", "on"),
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     time.sleep(0.35)
     pane = subprocess.run(
-        ["tmux", "display-message", "-p", "-t", session, "#{pane_pid}"],
+        tmux_command("display-message", "-p", "-t", session, "#{pane_pid}"),
         capture_output=True, text=True,
     )
     if pane.returncode or not pane.stdout.strip().isdigit():
-        subprocess.run(["tmux", "kill-session", "-t", session], capture_output=True)
+        subprocess.run(tmux_command("kill-session", "-t", session), capture_output=True)
         return False, "Could not identify the service process"
     pid = int(pane.stdout.strip())
     pid_path(key).write_text(str(pid), encoding="utf-8")
     dead = subprocess.run(
-        ["tmux", "display-message", "-p", "-t", session, "#{pane_dead}"],
+        tmux_command("display-message", "-p", "-t", session, "#{pane_dead}"),
         capture_output=True, text=True,
     )
     if dead.stdout.strip() == "1":
@@ -258,7 +271,7 @@ def stop_service(key: str) -> tuple[bool, str]:
         pid_path(key).unlink(missing_ok=True)
         return False, "Service is not running"
     pid = read_pid(key)
-    subprocess.run(["tmux", "kill-session", "-t", session],
+    subprocess.run(tmux_command("kill-session", "-t", session),
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     pid_path(key).unlink(missing_ok=True)
     if pid is not None:
@@ -270,7 +283,7 @@ def read_log(key: str) -> str:
     session = tmux_session(key)
     if tmux_has_session(key):
         result = subprocess.run(
-            ["tmux", "capture-pane", "-p", "-t", session, "-S", "-3000"],
+            tmux_command("capture-pane", "-p", "-t", session, "-S", "-3000"),
             capture_output=True, text=True,
         )
         if result.returncode == 0:
@@ -387,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.6)
                 if tmux_has_session("dashboard"):
                     subprocess.Popen(
-                        ["tmux", "respawn-pane", "-k", "-t", "stackdeck-dashboard:0.0",
+                        tmux_command("respawn-pane", "-k", "-t", "stackdeck-dashboard:0.0",
                          f"python3 {shlex.quote(str(ROOT / 'stackdeck.py'))} --host {shlex.quote(str(host))} --port {port}"],
                         cwd=str(ROOT), stdin=subprocess.DEVNULL,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
