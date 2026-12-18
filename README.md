@@ -52,7 +52,33 @@ Open this address in your phone's browser:
 http://127.0.0.1:8765
 ```
 
-Keep the Debian/Termux session running while using the dashboard. Press `Ctrl+C` in the terminal to stop StackDeck; managed media processes are not automatically stopped.
+### Run everything in the background
+
+Install the Termux launcher from **Termux** (not inside Debian):
+
+```sh
+mkdir -p ~/bin
+curl -fsSL https://raw.githubusercontent.com/iNeonyne/StackDeck/main/termux/stackdeck -o ~/bin/stackdeck
+chmod +x ~/bin/stackdeck
+```
+
+If `~/bin` is not already on your Termux PATH, add this to `~/.bashrc`:
+
+```sh
+export PATH="$HOME/bin:$PATH"
+```
+
+Use these commands from any Termux prompt:
+
+```sh
+stackdeck          # start dashboard in background
+stackdeck status   # check whether it is running
+stackdeck logs     # view dashboard startup log
+stackdeck restart  # restart the dashboard and managed services
+stackdeck stop     # stop managed services, then the dashboard
+```
+
+The launcher detaches the Debian/PRoot session from the terminal, so you can leave the Termux prompt or close that terminal session while StackDeck and its managed services keep running. StackDeck starts each service in its own process session. Android can still stop Termux under memory pressure or battery restrictions; exempt Termux from battery optimization for longer-running use.
 
 ## Configure services
 
