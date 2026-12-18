@@ -7,7 +7,6 @@ StackDeck is designed for Android devices without root. It runs in Debian, liste
 ## Supported services
 
 - Sonarr
-- Radarr
 - Prowlarr
 - qBittorrent
 - Jellyfin
@@ -62,7 +61,6 @@ Open a service card's **Configure** section and enter its launch command. Comman
 | Service | Example command | Default port |
 |---|---|---:|
 | Sonarr | `sonarr -nobrowser` | 8989 |
-| Radarr | `radarr -nobrowser` | 7878 |
 | Prowlarr | `prowlarr -nobrowser` | 9696 |
 | qBittorrent | `qbittorrent-nox --webui-port=8080` | 8080 |
 | Jellyfin | `jellyfin` | 8096 |
