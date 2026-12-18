@@ -23,8 +23,8 @@ PID_DIR = STATE_DIR / "pids"
 LOG_DIR = STATE_DIR / "logs"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 SERVICES = {
-    "sonarr": {"name": "Sonarr", "port": 8989, "command": "sonarr -nobrowser"},
-    "prowlarr": {"name": "Prowlarr", "port": 9696, "command": "prowlarr -nobrowser"},
+    "sonarr": {"name": "Sonarr", "port": 8989, "command": "/opt/Sonarr/Sonarr -nobrowser"},
+    "prowlarr": {"name": "Prowlarr", "port": 9696, "command": "/opt/Prowlarr/Prowlarr -nobrowser"},
     "qbittorrent": {"name": "qBittorrent", "port": 8080, "command": "qbittorrent-nox --webui-port=8080"},
     "jellyfin": {"name": "Jellyfin", "port": 8096, "command": "jellyfin"},
 }
@@ -62,7 +62,12 @@ def load_config() -> dict:
     legacy_commands = {
         "sonarr": "sonarr --no-browser",
         "prowlarr": "prowlarr --no-browser",
+        "prowlarr": "prowlarr --no-browser",
     }
+    legacy_commands.update({
+        "sonarr": "sonarr -nobrowser",
+        "prowlarr": "prowlarr -nobrowser",
+    })
     migrated = False
     for key, legacy_command in legacy_commands.items():
         if str(defaults[key].get("command", "")).strip() == legacy_command:
