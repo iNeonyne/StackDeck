@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -60,17 +61,12 @@ def load_config() -> dict:
     # Migrate the previous invalid GNU-style browser flag to Servarr's
     # documented Linux flag, including configs saved by older StackDeck versions.
     legacy_commands = {
-        "sonarr": "sonarr --no-browser",
-        "prowlarr": "prowlarr --no-browser",
-        "prowlarr": "prowlarr --no-browser",
+        "sonarr": {"sonarr --no-browser", "sonarr -nobrowser"},
+        "prowlarr": {"prowlarr --no-browser", "prowlarr -nobrowser"},
     }
-    legacy_commands.update({
-        "sonarr": "sonarr -nobrowser",
-        "prowlarr": "prowlarr -nobrowser",
-    })
     migrated = False
-    for key, legacy_command in legacy_commands.items():
-        if str(defaults[key].get("command", "")).strip() == legacy_command:
+    for key, legacy_set in legacy_commands.items():
+        if str(defaults[key].get("command", "")).strip() in legacy_set:
             defaults[key]["command"] = SERVICES[key]["command"]
             migrated = True
     if migrated:
@@ -341,7 +337,22 @@ class Handler(BaseHTTPRequestHandler):
             if result.returncode:
                 self.send_json({"ok": False, "message": output or "Git pull failed"}, 409)
                 return
-            self.send_json({"ok": True, "message": output or "Already up to date"})
+            host, port = self.server.server_address[:2]
+            self.send_json({
+                "ok": True,
+                "message": (output + "\\n" if output else "") + "Restarting StackDeck…",
+            })
+            def restart_dashboard() -> None:
+                self.server.shutdown()
+                self.server.server_close()
+                subprocess.Popen(
+                    [sys.executable, str(ROOT / "stackdeck.py"),
+                     "--host", str(host), "--port", str(port)],
+                    cwd=str(ROOT), stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    start_new_session=True, close_fds=True,
+                )
+            threading.Thread(target=restart_dashboard, daemon=True).start()
             return
         if len(parts) == 3 and parts[:2] == ["api", "action"]:
             key, action = parts[2], str(payload.get("action", ""))
