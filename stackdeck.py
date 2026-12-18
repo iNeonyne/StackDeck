@@ -358,6 +358,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(exc)}, 400)
             return
         parts = path.strip("/").split("/")
+        if path == "/api/shutdown":
+            self.send_json({"ok": True, "message": "StackDeck is shutting down."})
+            def shutdown_server() -> None:
+                time.sleep(0.25)
+                self.server.shutdown()
+            threading.Thread(target=shutdown_server, daemon=True).start()
+            return
         if path == "/api/update":
             try:
                 result = subprocess.run(
