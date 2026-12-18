@@ -54,10 +54,10 @@ http://127.0.0.1:8765
 
 ### Run everything in the background
 
-Install the Termux launcher from **Termux** (not inside Debian). The launcher uses `tmux` inside Debian (plus `curl` in Termux):
+Install the Termux launcher from **Termux** (not inside Debian). The launcher uses **Termux's tmux server** to keep the dashboard alive outside the Debian session. Install `tmux` and `curl` in Termux:
 
 ```sh
-pkg install -y curl
+pkg install -y tmux curl
 mkdir -p ~/bin
 curl -fsSL https://raw.githubusercontent.com/iNeonyne/StackDeck/main/termux/stackdeck -o ~/bin/stackdeck
 chmod +x ~/bin/stackdeck
@@ -74,20 +74,16 @@ Use these commands from any Termux prompt:
 ```sh
 stackdeck          # start dashboard in background
 stackdeck status   # check whether it is running
-stackdeck logs     # view dashboard terminal output\nstackdeck sessions # list tmux sessions\nstackdeck attach sonarr # attach to Sonarr's live terminal
+stackdeck logs     # view dashboard terminal output
+stackdeck sessions # list tmux sessions
+stackdeck attach sonarr # attach to Sonarr's live terminal
 stackdeck restart  # restart the dashboard and managed services
 stackdeck stop     # stop managed services, then the dashboard
 ```
 
-The launcher runs the dashboard and each managed app in its own named `tmux` session. Install `tmux` inside Debian before first use:
+The launcher runs the dashboard and each managed app in its own named session on the **Termux tmux server**. The Python backend connects to that same server through Termux's shared socket; you do not need to install or run tmux inside Debian.
 
-```sh
-proot-distro login debian
-apt update && apt install -y tmux
-exit
-```
-
-Use `stackdeck sessions` to list sessions and `stackdeck attach sonarr` (or `prowlarr`, `qbittorrent`, `jellyfin`, or `dashboard`) to open an app's live terminal. Detach with `Ctrl+B`, then `D`; the app keeps running. The dashboard log viewer also displays captured terminal output. Android can still stop Termux in the background; exempt Termux from battery optimization for longer-running use.
+Use `stackdeck sessions` to list sessions and `stackdeck attach sonarr` (or `prowlarr`, `qbittorrent`, `jellyfin`, or `dashboard`) to open an app's live terminal. Detach with `Ctrl+B`, then `D`; the app keeps running. `stackdeck stop` also removes the named service sessions if the dashboard itself is unavailable. Android can still stop Termux in the background; exempt Termux from battery optimization for longer-running use.
 
 ## Configure services
 

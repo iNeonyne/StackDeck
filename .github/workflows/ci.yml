@@ -17,5 +17,9 @@ jobs:
           python-version: "3.x"
       - name: Compile Python backend
         run: python -m py_compile stackdeck.py
-      - name: Check shell launcher
-        run: bash -n start.sh
+      - name: Run backend tests
+        run: python -m unittest discover -s tests -v
+      - name: Check shell launchers
+        run: |
+          bash -n start.sh
+          bash -n termux/stackdeck

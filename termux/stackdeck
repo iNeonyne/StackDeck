@@ -78,10 +78,17 @@ stop_stackdeck() {
     done
   fi
 
+  # Fallback cleanup works even if the dashboard or its API has crashed.
+  for service in "${SERVICES[@]}"; do
+    if tmux_cmd has-session -t "stackdeck-$service" >/dev/null 2>&1; then
+      tmux_cmd kill-session -t "stackdeck-$service" >/dev/null 2>&1 || true
+    fi
+  done
+
   if dashboard_running; then
     tmux_cmd kill-session -t stackdeck-dashboard >/dev/null 2>&1 || true
   fi
-  echo "StackDeck dashboard stop requested."
+  echo "StackDeck dashboard and managed service sessions stopped."
 }
 
 restart_stackdeck() {
