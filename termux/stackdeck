@@ -61,10 +61,34 @@ stop_stackdeck() {
   echo "StackDeck stopped. Managed services were sent stop requests."
 }
 
+restart_stackdeck() {
+  local was_running="" snapshot=""
+  if command -v curl >/dev/null 2>&1; then
+    snapshot="$(curl -fsS --max-time 3 "$URL/api/status" 2>/dev/null || true)"
+    for service in sonarr prowlarr qbittorrent jellyfin; do
+      if printf '%s' "$snapshot" | grep -q "\"id\":\"$service\"[^}]*\"status\":\"running\""; then
+        was_running="$was_running $service"
+      fi
+    done
+  fi
+  stop_stackdeck || return 1
+  start_stackdeck || return 1
+  if [[ -n "$was_running" ]] && command -v curl >/dev/null 2>&1; then
+    for _ in {1..20}; do
+      curl -fsS --max-time 2 "$URL/api/status" >/dev/null 2>&1 && break
+      sleep 0.5
+    done
+    for service in $was_running; do
+      curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' \
+        -d '{"action":"start"}' "$URL/api/action/$service" >/dev/null 2>&1 || true
+    done
+  fi
+}
+
 case "${1:-start}" in
   start) start_stackdeck ;;
   stop) stop_stackdeck ;;
-  restart) stop_stackdeck; start_stackdeck ;;
+  restart) restart_stackdeck ;;
   status)
     if is_running; then
       echo "StackDeck process is running (PID $(cat "$PID_FILE"))."
