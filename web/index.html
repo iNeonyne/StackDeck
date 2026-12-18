@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>StackDeck</title>
+  <style>
+    :root{color-scheme:dark;--bg:#10131b;--panel:#191e2a;--panel2:#202737;--line:#30394b;--text:#f2f5fb;--muted:#9ba8bd;--accent:#8da8ff;--green:#57d6a0;--red:#ff7c89;--amber:#f4c66b}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#202b48 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    .wrap{max-width:980px;margin:auto;padding:28px 18px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:26px}
+    .brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#a8baff,#667eea);display:grid;place-items:center;color:#101626;font-weight:900;font-size:21px}
+    h1{font-size:23px;margin:0;letter-spacing:-.6px}.sub{color:var(--muted);font-size:13px;margin-top:2px}.refresh{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:9px 13px;border-radius:11px}
+    .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.metric,.card{background:linear-gradient(155deg,#1d2432,#171c27);border:1px solid var(--line);border-radius:17px}
+    .metric{padding:14px 16px}.metric strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}.metric span{color:var(--muted);font-size:12px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.card{padding:17px;min-width:0}.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px}.service{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}.glyph{width:35px;height:35px;border-radius:11px;background:var(--panel2);display:grid;place-items:center;color:var(--accent);font-weight:800}
+    .status{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);display:flex;align-items:center;gap:6px}.dot{width:7px;height:7px;border-radius:50%;background:#68758a}.status.running{color:var(--green)}.status.running .dot{background:var(--green);box-shadow:0 0 10px #57d6a077}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:17px 0}.stat{background:#121722;border-radius:10px;padding:9px}.stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.stat small{color:var(--muted);font-size:11px}
+    .port{color:var(--muted);font-size:12px;margin-bottom:13px}.actions{display:flex;gap:8px}.btn{border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--text);background:var(--panel2);font-weight:600;cursor:pointer}.btn.primary{background:#728cf0;border-color:#728cf0;color:#101626}.btn.danger{color:#ff9da7}.btn:disabled{opacity:.4;cursor:not-allowed}
+    details{margin-top:13px;border-top:1px solid var(--line);padding-top:11px}summary{color:#bdc9dc;font-size:13px;cursor:pointer;font-weight:600}.field{display:grid;gap:5px;margin-top:11px}label{color:var(--muted);font-size:12px}input{width:100%;background:#101520;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--text);font:13px ui-monospace,monospace}.save{margin-top:10px}
+    .log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;background:#0d1119;padding:10px;border-radius:9px;color:#b9c5d8;font:11px/1.5 ui-monospace,monospace;margin-top:10px}
+    .notice{color:var(--muted);font-size:12px;margin:17px 2px 0}.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#273249;border:1px solid #465574;border-radius:12px;padding:10px 15px;max-width:90vw;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}
+    @media(max-width:650px){.wrap{padding:20px 13px 40px}.grid{grid-template-columns:1fr}.summary{gap:7px}.metric{padding:11px}.metric strong{font-size:20px}.top{margin-bottom:20px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div class="brand"><div class="mark">S</div><div><h1>StackDeck</h1><div class="sub">Your media stack, in one place</div></div></div>
+      <button class="refresh" id="refresh">Refresh ↻</button>
+    </header>
+    <section class="summary">
+      <div class="metric"><strong id="running">—</strong><span>Services running</span></div>
+      <div class="metric"><strong id="ram">—</strong><span>Memory in use</span></div>
+      <div class="metric"><strong id="cpu">—</strong><span>Combined CPU</span></div>
+    </section>
+    <section class="grid" id="services" aria-live="polite"></section>
+    <p class="notice">Local dashboard · Debian on Termux · Process statistics are best-effort estimates from /proc.</p>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+<script>
+const icons={sonarr:"S",radarr:"R",prowlarr:"P",qbittorrent:"qB",jellyfin:"J"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtBytes=n=>{if(!n)return "0 MB";const u=["B","KB","MB","GB"];let i=0,v=n;while(v>=1024&&i<u.length-1){v/=1024;i++}return v.toFixed(i>1?1:0)+" "+u[i]};
+const $=id=>document.getElementById(id);
+let services=[];
+function toast(message){$("toast").textContent=message;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2600)}
+async function request(url,body){const r=await fetch(url,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});const data=await r.json();if(!r.ok)throw Error(data.error||data.message||"Request failed");return data}
+function card(s){return `<article class="card" data-id="${s.id}">
+  <div class="cardhead"><div class="service"><div class="glyph">${icons[s.id]}</div>${esc(s.name)}</div><div class="status ${s.status}"><i class="dot"></i>${s.status}</div></div>
+  <div class="stats">
+    <div class="stat"><b>${s.status==="running"?s.cpu+"%":"—"}</b><small>CPU</small></div>
+    <div class="stat"><b>${s.status==="running"?fmtBytes(s.memory):"—"}</b><small>RAM</small></div>
+    <div class="stat"><b>${s.status==="running"?s.processes:"—"}</b><small>Processes</small></div>
+  </div>
+  <div class="port">Web UI port: ${esc(s.port)} · ${s.pid?"PID "+s.pid:(s.configured?"Ready to start":"Needs setup")}</div>
+  <div class="actions">
+    <button class="btn primary" data-action="start" ${s.status==="running"?"disabled":""}>Start</button>
+    <button class="btn" data-action="restart" ${s.status!=="running"?"disabled":""}>Restart</button>
+    <button class="btn danger" data-action="stop" ${s.status!=="running"?"disabled":""}>Stop</button>
+  </div>
+  <details><summary>Configure launch command</summary>
+    <div class="field"><label>Command (arguments supported)</label><input data-field="command" value="${esc(s.command)}" placeholder="e.g. sonarr --no-browser"></div>
+    <div class="field"><label>Working directory</label><input data-field="workdir" value="${esc(s.workdir||"~")}" placeholder="/root"></div>
+    <button class="btn save" data-action="save">Save configuration</button>
+  </details>
+  <details><summary>View recent log</summary><button class="btn" data-action="log">Load log</button><pre class="log" hidden></pre></details>
+</article>`}
+async function refresh(){try{const data=await request("/api/status");services=data.services;$("services").innerHTML=services.map(card).join("");const active=services.filter(s=>s.status==="running");$("running").textContent=active.length+" / "+services.length;$("ram").textContent=fmtBytes(active.reduce((a,s)=>a+s.memory,0));$("cpu").textContent=active.reduce((a,s)=>a+s.cpu,0).toFixed(1)+"%"}catch(e){toast(e.message)}}
+$("services").addEventListener("click",async e=>{const btn=e.target.closest("button[data-action]");if(!btn)return;const card=btn.closest(".card"),id=card.dataset.id,action=btn.dataset.action;btn.disabled=true;try{
+  if(action==="save"){const command=card.querySelector('[data-field="command"]').value;const workdir=card.querySelector('[data-field="workdir"]').value;const data=await request("/api/config/"+id,{command,workdir});toast(data.message)}
+  else if(action==="log"){const data=await request("/api/log/"+id);const pre=card.querySelector(".log");pre.textContent=data.log;pre.hidden=false}
+  else{const data=await request("/api/action/"+id,{action});toast(data.message);await refresh()}
+}catch(err){toast(err.message)}finally{btn.disabled=false}});
+$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,5000);
+</script>
+</body>
+</html>
