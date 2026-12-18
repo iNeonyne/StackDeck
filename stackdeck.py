@@ -23,9 +23,9 @@ PID_DIR = STATE_DIR / "pids"
 LOG_DIR = STATE_DIR / "logs"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 SERVICES = {
-    "sonarr": {"name": "Sonarr", "port": 8989, "command": "sonarr --no-browser"},
-    "radarr": {"name": "Radarr", "port": 7878, "command": "radarr --no-browser"},
-    "prowlarr": {"name": "Prowlarr", "port": 9696, "command": "prowlarr --no-browser"},
+    "sonarr": {"name": "Sonarr", "port": 8989, "command": "sonarr -nobrowser"},
+    "radarr": {"name": "Radarr", "port": 7878, "command": "radarr -nobrowser"},
+    "prowlarr": {"name": "Prowlarr", "port": 9696, "command": "prowlarr -nobrowser"},
     "qbittorrent": {"name": "qBittorrent", "port": 8080, "command": "qbittorrent-nox --webui-port=8080"},
     "jellyfin": {"name": "Jellyfin", "port": 8096, "command": "jellyfin"},
 }
@@ -57,6 +57,22 @@ def load_config() -> dict:
                     defaults[key].update(stored[key])
     except (OSError, ValueError):
         pass
+
+    # Migrate the previous invalid GNU-style browser flag to Servarr's
+    # documented Linux flag, including configs saved by older StackDeck versions.
+    legacy_commands = {
+        "sonarr": "sonarr --no-browser",
+        "radarr": "radarr --no-browser",
+        "prowlarr": "prowlarr --no-browser",
+    }
+    migrated = False
+    for key, legacy_command in legacy_commands.items():
+        if str(defaults[key].get("command", "")).strip() == legacy_command:
+            defaults[key]["command"] = SERVICES[key]["command"]
+            migrated = True
+    if migrated:
+        save_config(defaults)
+
     return defaults
 
 
@@ -322,6 +338,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json({"error": "Unknown action"}, 400)
                 return
+            if not ok:
+                print(f"[StackDeck] {key} {action} failed: {message}", file=sys.stderr, flush=True)
             self.send_json({"ok": ok, "message": message}, 200 if ok else 400)
             return
         if len(parts) == 3 and parts[:2] == ["api", "config"]:
