@@ -74,7 +74,9 @@ Use these commands from any Termux prompt:
 ```sh
 stackdeck          # start dashboard in background
 stackdeck status   # check whether it is running
-stackdeck logs     # view dashboard terminal output\nstackdeck sessions # list tmux sessions\nstackdeck attach sonarr # attach to Sonarr's live terminal
+stackdeck logs     # view dashboard terminal output
+stackdeck sessions # list tmux sessions
+stackdeck attach sonarr # attach to Sonarr's live terminal
 stackdeck restart  # restart the dashboard and managed services
 stackdeck stop     # stop managed services, then the dashboard
 ```
