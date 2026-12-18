@@ -235,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "StackDeck/0.1"
 
     def log_message(self, fmt: str, *args) -> None:
-        print(f"[StackDeck] {self.address[0]} - {fmt % args}")
+        print(f"[StackDeck] {self.client_address[0]} - {fmt % args}")
 
     def send_json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload).encode()
