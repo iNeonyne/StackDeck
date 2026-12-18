@@ -134,7 +134,7 @@ def service_state(key: str, config: dict) -> dict:
             "id": key, "name": SERVICES[key]["name"], "status": "stopped",
             "pid": None, "cpu": 0, "memory": 0, "processes": 0,
             "port": config[key].get("port", SERVICES[key]["port"]),
-            "command": command, "configured": bool(command),
+            "command": command, "workdir": str(config[key].get("workdir") or Path.home()), "configured": bool(command),
             "log": f"{key}.log",
         }
     cpu, memory, count = group_stats(pid)
@@ -142,7 +142,7 @@ def service_state(key: str, config: dict) -> dict:
         "id": key, "name": SERVICES[key]["name"], "status": "running",
         "pid": pid, "cpu": round(cpu, 1), "memory": memory,
         "processes": count, "port": config[key].get("port", SERVICES[key]["port"]),
-        "command": command, "configured": bool(command),
+        "command": command, "workdir": str(config[key].get("workdir") or Path.home()), "configured": bool(command),
         "log": f"{key}.log",
     }
 
