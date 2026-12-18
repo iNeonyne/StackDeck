@@ -14,10 +14,10 @@ dashboard_running() {
 }
 
 start_stackdeck() {
-  if ! proot-distro login debian -- bash -lc 'command -v tmux >/dev/null && command -v setsid >/dev/null'; then
-    echo "Install tmux and util-linux inside Debian first:"
+  if ! proot-distro login debian -- bash -lc 'command -v tmux >/dev/null'; then
+    echo "Install tmux inside Debian first:"
     echo "  proot-distro login debian"
-    echo "  apt update && apt install -y tmux util-linux"
+    echo "  apt update && apt install -y tmux"
     return 1
   fi
   if dashboard_running; then
