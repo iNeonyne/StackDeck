@@ -28,6 +28,7 @@ class RequestValidationTests(unittest.TestCase):
         self.assertFalse(stackdeck.local_origin_allowed("https://127.0.0.1:8765", "127.0.0.1", 8765))
         self.assertFalse(stackdeck.local_origin_allowed("http://localhost:8765", "127.0.0.1", 8765))
         self.assertFalse(stackdeck.local_origin_allowed("http://user@127.0.0.1:8765", "127.0.0.1", 8765))
+        self.assertFalse(stackdeck.local_origin_allowed("http://127.0.0.1:8765/path", "127.0.0.1", 8765))
         self.assertFalse(stackdeck.local_origin_allowed("not an origin", "127.0.0.1", 8765))
 
     def test_only_supported_services_are_registered(self):
