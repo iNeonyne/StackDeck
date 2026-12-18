@@ -222,20 +222,15 @@ def start_service(key: str) -> tuple[bool, str]:
         return False, "A tmux session already exists; inspect it or stop it first"
     launch = "exec setsid " + shlex.join([resolved, *args[1:]])
     result = subprocess.run(
-        ["tmux", "new-session", "-d", "-s", session, "-c", workdir,
-         ";".join(["set-option -t " + shlex.quote(session) + " remain-on-exit on",
-                   "new-session -d -s " + shlex.quote(session) + " -c " + shlex.quote(workdir) + " " + shlex.quote(launch)])],
+        ["tmux", "new-session", "-d", "-s", session, "-c", workdir, launch],
         capture_output=True, text=True,
     )
-    # Use the direct command form if the tmux command sequence was rejected.
-    if result.returncode:
-        result = subprocess.run(
-            ["tmux", "new-session", "-d", "-s", session, "-c", workdir,
-             "exec setsid " + shlex.join([resolved, *args[1:]])],
-            capture_output=True, text=True,
-        )
     if result.returncode:
         return False, result.stderr.strip() or "Could not create tmux session"
+    subprocess.run(
+        ["tmux", "set-option", "-t", session, "remain-on-exit", "on"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
     time.sleep(0.35)
     pane = subprocess.run(
         ["tmux", "display-message", "-p", "-t", session, "#{pane_pid}"],
