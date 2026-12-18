@@ -325,6 +325,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(exc)}, 400)
             return
         parts = path.strip("/").split("/")
+        if path == "/api/update":
+            try:
+                result = subprocess.run(
+                    ["git", "-C", str(ROOT), "pull", "--ff-only"],
+                    capture_output=True, text=True, timeout=60, check=False,
+                )
+            except subprocess.TimeoutExpired:
+                self.send_json({"ok": False, "message": "Git pull timed out after 60 seconds"}, 504)
+                return
+            except OSError as exc:
+                self.send_json({"ok": False, "message": f"Could not run git: {exc}"}, 500)
+                return
+            output = (result.stdout + result.stderr).strip()
+            if result.returncode:
+                self.send_json({"ok": False, "message": output or "Git pull failed"}, 409)
+                return
+            self.send_json({"ok": True, "message": output or "Already up to date"})
+            return
         if len(parts) == 3 and parts[:2] == ["api", "action"]:
             key, action = parts[2], str(payload.get("action", ""))
             if key not in SERVICES:
